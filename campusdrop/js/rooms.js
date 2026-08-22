@@ -1,13 +1,74 @@
 /**
  * CampusDrop - Collaborative Study Drop Rooms & QR Engine
- * Pure Vanilla JS: Room Creation, PIN Verification, Shared Drop Feed, HTML5 Canvas QR Generator
+ * Connects Study Rooms to Flask Backend with Real File Drops & Local QR Pairing
  */
 
-let activeRoomId = 'room-cs350';
+let activeRoomId = null;
 
 // ==========================================
-// 1. ROOMS LIST RENDERING
+// 1. ROOMS LIST RENDERING & BACKEND SYNC
 // ==========================================
+
+async function fetchRoomsFromBackend() {
+  try {
+    const res = await apiFetch('/api/rooms');
+    if (res.rooms && res.rooms.length > 0) {
+      CampusStore.rooms = res.rooms.map(r => ({
+        id: r.id,
+        name: r.name,
+        code: r.code,
+        dept: r.dept || 'General Study',
+        members: r.member_count || 1,
+        expiresIn: '4 hours',
+        color: '#6366f1',
+        files: (r.files || []).map(f => ({
+          file_id: f.file_id,
+          name: f.filename,
+          size: formatBytes(f.size),
+          uploader: f.uploader_name || 'Room Member',
+          time: f.uploaded_at ? f.uploaded_at.slice(11, 16) : 'Just now'
+        }))
+      }));
+    } else if (CampusStore.rooms.length === 0) {
+      // Default initial study rooms
+      CampusStore.rooms = [
+        {
+          id: 'room-cs350',
+          name: 'CS350 Final Project Team 4',
+          code: '8492',
+          dept: 'Computer Science',
+          members: 4,
+          expiresIn: '4 hours',
+          color: '#6366f1',
+          files: [
+            { file_id: 'f_sample_1', name: 'consensus_algorithm_spec.pdf', size: '4.2 MB', uploader: 'Alex (You)', time: '12m ago' },
+            { file_id: 'f_sample_2', name: 'benchmark_results_nodes.csv', size: '820 KB', uploader: 'Jordan M.', time: '28m ago' }
+          ]
+        },
+        {
+          id: 'room-hackathon',
+          name: 'Campus Hackathon - Team Genesis',
+          code: '3104',
+          dept: 'Innovation Hub',
+          members: 5,
+          expiresIn: '18 hours',
+          color: '#06b6d4',
+          files: [
+            { file_id: 'f_sample_3', name: 'frontend_prototype_assets.zip', size: '36.8 MB', uploader: 'Maya R.', time: '1h ago' }
+          ]
+        }
+      ];
+    }
+  } catch (e) {
+    // Offline fallback
+  }
+
+  if (!activeRoomId && CampusStore.rooms.length > 0) {
+    activeRoomId = CampusStore.rooms[0].id;
+  }
+  renderRoomsGrid();
+  renderActiveRoomFeed();
+}
 
 function renderRoomsGrid() {
   const container = document.getElementById('rooms-cards-grid');
@@ -57,6 +118,14 @@ function selectRoom(roomId) {
   activeRoomId = roomId;
   renderRoomsGrid();
   renderActiveRoomFeed();
+
+  if (socket && socket.connected) {
+    socket.emit('join_room_socket', {
+      room_id: roomId,
+      device_id: CampusStore.myDevice.id,
+      device_name: CampusStore.myDevice.name
+    });
+  }
 }
 
 function renderActiveRoomFeed() {
@@ -74,7 +143,7 @@ function renderActiveRoomFeed() {
 
   if (filesFeed) {
     filesFeed.innerHTML = '';
-    if (room.files.length === 0) {
+    if (!room.files || room.files.length === 0) {
       filesFeed.innerHTML = `
         <div style="text-align: center; color: var(--text-muted); padding: 3rem 1rem;">
           No files dropped in this room yet. Drag and drop any file below!
@@ -106,7 +175,7 @@ function renderActiveRoomFeed() {
               </div>
             </div>
           </div>
-          <button class="btn btn-sm btn-primary" onclick="downloadRoomFile('${file.name}', '${file.size}')">
+          <button class="btn btn-sm btn-primary" onclick="downloadRoomFile('${file.file_id || ''}', '${file.name}', '${file.size}')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Download
           </button>
@@ -118,11 +187,20 @@ function renderActiveRoomFeed() {
   }
 }
 
-function downloadRoomFile(fileName, fileSize) {
+function downloadRoomFile(fileId, fileName, fileSize) {
   playSound('drop');
+  if (fileId && CampusStore.backendConnected) {
+    const downloadUrl = `/api/files/${fileId}/download`;
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
   showToast({
-    title: 'Download Started',
-    message: `Fetching "${fileName}" (${fileSize}) directly from peer over LAN...`,
+    title: 'Downloading File',
+    message: `Fetching "${fileName}" (${fileSize}) directly over LAN...`,
     type: 'success'
   });
 }
@@ -131,7 +209,7 @@ function downloadRoomFile(fileName, fileSize) {
 // 3. CREATE ROOM & JOIN WITH PIN
 // ==========================================
 
-function handleCreateRoom(e) {
+async function handleCreateRoom(e) {
   e.preventDefault();
   const nameInput = document.getElementById('new-room-name');
   const deptInput = document.getElementById('new-room-dept');
@@ -140,58 +218,112 @@ function handleCreateRoom(e) {
 
   if (!nameInput || !nameInput.value.trim()) return;
 
-  const generatedPin = pinInput.value.trim() || Math.floor(1000 + Math.random() * 9000).toString();
-  const newRoom = {
-    id: `room-${Date.now()}`,
-    name: nameInput.value.trim(),
-    code: generatedPin,
-    dept: deptInput ? deptInput.value.trim() || 'General Study' : 'General Study',
-    members: 1,
-    expiresIn: expireInput ? expireInput.value : '4 hours',
-    color: '#6366f1',
-    files: []
-  };
+  const roomName = nameInput.value.trim();
+  const dept = deptInput ? deptInput.value.trim() || 'General Study' : 'General Study';
+  const customPin = pinInput ? pinInput.value.trim() : null;
 
-  CampusStore.rooms.unshift(newRoom);
-  activeRoomId = newRoom.id;
-  closeModal('modal-create-room');
-  renderRoomsGrid();
-  renderActiveRoomFeed();
+  try {
+    const res = await apiFetch('/api/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: roomName,
+        creator_id: CampusStore.myDevice.id,
+        dept: dept,
+        code: customPin,
+        expiry_hours: 4
+      })
+    });
 
-  nameInput.value = '';
-  playSound('success');
-  showToast({
-    title: 'Room Created!',
-    message: `Room "${newRoom.name}" is now live. Share PIN: ${newRoom.code}`,
-    type: 'success'
-  });
+    closeModal('modal-create-room');
+    nameInput.value = '';
+    await fetchRoomsFromBackend();
+    if (res.room) selectRoom(res.room.id);
+
+    playSound('success');
+    showToast({
+      title: 'Room Created!',
+      message: `Room "${roomName}" is live on local network`,
+      type: 'success'
+    });
+  } catch (err) {
+    // Local fallback
+    const generatedPin = customPin || Math.floor(1000 + Math.random() * 9000).toString();
+    const newRoom = {
+      id: `room-${Date.now()}`,
+      name: roomName,
+      code: generatedPin,
+      dept: dept,
+      members: 1,
+      expiresIn: '4 hours',
+      color: '#6366f1',
+      files: []
+    };
+    CampusStore.rooms.unshift(newRoom);
+    selectRoom(newRoom.id);
+    closeModal('modal-create-room');
+    nameInput.value = '';
+    playSound('success');
+    showToast({
+      title: 'Room Created',
+      message: `Room "${newRoom.name}" created (PIN: ${newRoom.code})`,
+      type: 'success'
+    });
+  }
 }
 
-function handleJoinWithPin() {
+async function handleJoinWithPin() {
   const pinInput = document.getElementById('join-pin-input');
   if (!pinInput || !pinInput.value.trim()) return;
 
   const enteredPin = pinInput.value.trim();
-  const matchedRoom = CampusStore.rooms.find(r => r.code === enteredPin);
 
-  if (matchedRoom) {
-    selectRoom(matchedRoom.id);
-    closeModal('modal-join-room');
-    pinInput.value = '';
-    playSound('success');
-    showToast({
-      title: 'Joined Room',
-      message: `Connected to "${matchedRoom.name}"`,
-      type: 'success'
+  try {
+    const res = await apiFetch('/api/rooms/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: enteredPin,
+        device_id: CampusStore.myDevice.id
+      })
     });
-  } else {
-    playSound('notify');
-    showToast({
-      title: 'Invalid Room PIN',
-      message: 'No active room found with that 4-digit code.',
-      type: 'error'
-    });
+
+    if (res.room) {
+      closeModal('modal-join-room');
+      pinInput.value = '';
+      await fetchRoomsFromBackend();
+      selectRoom(res.room.id);
+      playSound('success');
+      showToast({
+        title: 'Joined Room',
+        message: `Connected to "${res.room.name}"`,
+        type: 'success'
+      });
+      return;
+    }
+  } catch (err) {
+    // Local check fallback
+    const matchedRoom = CampusStore.rooms.find(r => r.code.toUpperCase() === enteredPin.toUpperCase());
+    if (matchedRoom) {
+      selectRoom(matchedRoom.id);
+      closeModal('modal-join-room');
+      pinInput.value = '';
+      playSound('success');
+      showToast({
+        title: 'Joined Room',
+        message: `Connected to "${matchedRoom.name}"`,
+        type: 'success'
+      });
+      return;
+    }
   }
+
+  playSound('notify');
+  showToast({
+    title: 'Invalid Room PIN',
+    message: 'No active study room found with that code.',
+    type: 'error'
+  });
 }
 
 // ==========================================
@@ -218,45 +350,105 @@ function setupRoomDropzone() {
       e.preventDefault();
       dropZone.classList.remove('dragover');
       if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        addFilesToActiveRoom(e.dataTransfer.files);
+        uploadFilesToActiveRoom(e.dataTransfer.files);
       }
     });
 
     fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files.length > 0) {
-        addFilesToActiveRoom(e.target.files);
+        uploadFilesToActiveRoom(e.target.files);
       }
     });
   }
 }
 
-function addFilesToActiveRoom(files) {
+async function uploadFilesToActiveRoom(files) {
   const room = CampusStore.rooms.find(r => r.id === activeRoomId);
   if (!room) return;
 
-  Array.from(files).forEach(f => {
+  for (const file of Array.from(files)) {
+    if (CampusStore.backendConnected) {
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('sender_id', CampusStore.myDevice.id);
+        formData.append('room_id', room.id);
+
+        const res = await fetch('/api/files/upload', {
+          method: 'POST',
+          body: formData
+        }).then(r => r.json());
+
+        if (socket && socket.connected) {
+          socket.emit('room_file_dropped', {
+            room_id: room.id,
+            filename: file.name,
+            uploader: CampusStore.myDevice.name
+          });
+        }
+      } catch (err) {
+        console.warn('Room upload fallback:', err);
+      }
+    }
+
     room.files.unshift({
-      name: f.name,
-      size: formatBytes(f.size),
-      uploader: 'Alex (You)',
+      file_id: `f_local_${Date.now()}`,
+      name: file.name,
+      size: formatBytes(file.size),
+      uploader: `${CampusStore.myDevice.name} (You)`,
       time: 'Just now'
     });
-  });
+  }
 
   renderActiveRoomFeed();
   playSound('drop');
   showToast({
-    title: 'Files Shared to Room',
-    message: `Uploaded ${files.length} file(s) to "${room.name}"`,
+    title: 'Files Uploaded',
+    message: `Shared ${files.length} file(s) with "${room.name}"`,
     type: 'success'
   });
 }
 
 // ==========================================
-// 5. CLIENT-SIDE QR CODE CANVAS GENERATOR
+// 5. QR CODE GENERATION (BACKEND + CANVAS)
 // ==========================================
 
-function generateCampusQR(canvasId, textData) {
+async function openRoomQRModal() {
+  const room = CampusStore.rooms.find(r => r.id === activeRoomId);
+  if (!room) return;
+
+  const qrTitle = document.getElementById('qr-modal-room-name');
+  const qrPin = document.getElementById('qr-modal-pin');
+  const canvas = document.getElementById('qr-canvas-preview');
+
+  if (qrTitle) qrTitle.textContent = room.name;
+  if (qrPin) qrPin.textContent = `PIN: ${room.code}`;
+
+  const serverUrl = CampusStore.networkStatus.server_url || window.location.origin;
+  const qrUrl = `${serverUrl}/rooms.html?join=${room.code}`;
+
+  // Try backend QR API first, fallback to canvas
+  try {
+    const qrData = await apiFetch(`/api/rooms/${room.id}/qr`);
+    if (qrData.qr_image && canvas) {
+      const img = new Image();
+      img.onload = () => {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
+      img.src = qrData.qr_image;
+      openModal('modal-room-qr');
+      return;
+    }
+  } catch (e) {}
+
+  // Canvas QR Fallback
+  renderCanvasQR('qr-canvas-preview', qrUrl);
+  openModal('modal-room-qr');
+}
+
+function renderCanvasQR(canvasId, textData) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -264,30 +456,24 @@ function generateCampusQR(canvasId, textData) {
   canvas.width = size;
   canvas.height = size;
 
-  // Clear
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, size, size);
 
   const gridSize = 25;
   const cellSize = size / gridSize;
 
-  // Simple deterministic pseudorandom matrix seeded by textData
   let hash = 0;
   for (let i = 0; i < textData.length; i++) {
     hash = (hash << 5) - hash + textData.charCodeAt(i);
     hash |= 0;
   }
 
-  // Draw QR Position Finder Patterns (Top-Left, Top-Right, Bottom-Left)
   function drawFinderPattern(startX, startY) {
     ctx.fillStyle = '#0b0f19';
-    // 7x7 outer box
     ctx.fillRect(startX * cellSize, startY * cellSize, 7 * cellSize, 7 * cellSize);
     ctx.fillStyle = '#ffffff';
-    // 5x5 inner white
     ctx.fillRect((startX + 1) * cellSize, (startY + 1) * cellSize, 5 * cellSize, 5 * cellSize);
     ctx.fillStyle = '#6366f1';
-    // 3x3 center colored box
     ctx.fillRect((startX + 2) * cellSize, (startY + 2) * cellSize, 3 * cellSize, 3 * cellSize);
   }
 
@@ -295,17 +481,10 @@ function generateCampusQR(canvasId, textData) {
   drawFinderPattern(gridSize - 8, 1);
   drawFinderPattern(1, gridSize - 8);
 
-  // Draw Data Modules
   for (let row = 0; row < gridSize; row++) {
     for (let col = 0; col < gridSize; col++) {
-      // Skip finder zones
-      if ((row <= 8 && col <= 8) || (row <= 8 && col >= gridSize - 9) || (row >= gridSize - 9 && col <= 8)) {
-        continue;
-      }
-      // Skip center logo zone
-      if (row >= 10 && row <= 14 && col >= 10 && col <= 14) {
-        continue;
-      }
+      if ((row <= 8 && col <= 8) || (row <= 8 && col >= gridSize - 9) || (row >= gridSize - 9 && col <= 8)) continue;
+      if (row >= 10 && row <= 14 && col >= 10 && col <= 14) continue;
 
       const val = Math.sin(row * 17 + col * 23 + hash) * 10000;
       if (val - Math.floor(val) > 0.48) {
@@ -317,7 +496,6 @@ function generateCampusQR(canvasId, textData) {
     }
   }
 
-  // Center Radar Badge
   ctx.fillStyle = '#6366f1';
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, 22, 0, Math.PI * 2);
@@ -326,41 +504,27 @@ function generateCampusQR(canvasId, textData) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Mini white center dot
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, 6, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function openRoomQRModal() {
-  const room = CampusStore.rooms.find(r => r.id === activeRoomId);
-  if (!room) return;
-
-  const qrTitle = document.getElementById('qr-modal-room-name');
-  const qrPin = document.getElementById('qr-modal-pin');
-  if (qrTitle) qrTitle.textContent = room.name;
-  if (qrPin) qrPin.textContent = `PIN: ${room.code}`;
-
-  const qrUrl = `https://campusdrop.local/join?room=${room.id}&pin=${room.code}`;
-  generateCampusQR('qr-canvas-preview', qrUrl);
-  openModal('modal-room-qr');
-}
-
 function copyRoomShareLink() {
   const room = CampusStore.rooms.find(r => r.id === activeRoomId);
-  const link = `https://campusdrop.local/join?pin=${room ? room.code : '8492'}`;
+  const serverUrl = CampusStore.networkStatus.server_url || window.location.origin;
+  const link = `${serverUrl}/rooms.html?join=${room ? room.code : '8492'}`;
 
   navigator.clipboard.writeText(link).then(() => {
     showToast({
       title: 'Link Copied',
-      message: 'Room invitation link copied to clipboard',
+      message: 'Local room URL copied to clipboard',
       type: 'success'
     });
   }).catch(() => {
     showToast({
-      title: 'Share Code',
-      message: `Room PIN: ${room ? room.code : '8492'}`,
+      title: 'Room PIN',
+      message: `Code: ${room ? room.code : '8492'}`,
       type: 'info'
     });
   });
@@ -370,32 +534,28 @@ function copyRoomShareLink() {
 // 6. INITIALIZATION
 // ==========================================
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderRoomsGrid();
-  renderActiveRoomFeed();
+document.addEventListener('DOMContentLoaded', async () => {
+  await fetchRoomsFromBackend();
   setupRoomDropzone();
 
-  // Create room form
+  // URL query parameter auto-join: ?join=8492
+  const urlParams = new URLSearchParams(window.location.search);
+  const joinCode = urlParams.get('join');
+  if (joinCode) {
+    const pinInput = document.getElementById('join-pin-input');
+    if (pinInput) pinInput.value = joinCode;
+    handleJoinWithPin();
+  }
+
   const createForm = document.getElementById('form-create-room');
-  if (createForm) {
-    createForm.addEventListener('submit', handleCreateRoom);
-  }
+  if (createForm) createForm.addEventListener('submit', handleCreateRoom);
 
-  // Join PIN button
   const joinBtn = document.getElementById('btn-confirm-join-pin');
-  if (joinBtn) {
-    joinBtn.addEventListener('click', handleJoinWithPin);
-  }
+  if (joinBtn) joinBtn.addEventListener('click', handleJoinWithPin);
 
-  // QR Modal Button
   const showQrBtn = document.getElementById('btn-show-room-qr');
-  if (showQrBtn) {
-    showQrBtn.addEventListener('click', openRoomQRModal);
-  }
+  if (showQrBtn) showQrBtn.addEventListener('click', openRoomQRModal);
 
-  // Copy Link Button
   const copyLinkBtn = document.getElementById('btn-copy-room-link');
-  if (copyLinkBtn) {
-    copyLinkBtn.addEventListener('click', copyRoomShareLink);
-  }
+  if (copyLinkBtn) copyLinkBtn.addEventListener('click', copyRoomShareLink);
 });

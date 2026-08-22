@@ -1,141 +1,37 @@
 /**
  * CampusDrop - Core Application Framework
- * Pure Vanilla JavaScript: State Management, Themes, Web Audio, Modals, Toasts
+ * Connects Frontend to Flask Backend (REST APIs + Socket.IO) with Offline Fallback
  */
 
 // ==========================================
-// 1. GLOBAL STATE & MOCK STORAGE (CampusStore)
+// 1. GLOBAL STATE & LOCAL DEVICE IDENTIFIER
 // ==========================================
 
 const CampusStore = {
   // Local Device Identity
   myDevice: {
-    id: 'my-device-node',
+    id: null,
     name: "Alex's MacBook Pro M3",
     type: 'laptop',
     os: 'macOS Sonoma',
-    zone: 'Library - 3rd Floor Quiet Zone',
-    ip: '10.142.68.21',
+    zone: 'Library - 3rd Floor',
+    ip: '127.0.0.1',
     visible: true,
     autoAccept: false,
     speed: '840 Mbps (Wi-Fi 6E)'
   },
 
   // Discovered Nearby Campus Devices
-  peers: [
-    { id: 'peer-1', name: "Sara's iPhone 15", type: 'smartphone', os: 'iOS 18', zone: 'Library 3F', distance: '1.2m', angle: 45, radius: 110, status: 'online' },
-    { id: 'peer-2', name: "Jordan's ThinkPad X1", type: 'laptop', os: 'Windows 11', zone: 'Dorm A - 204', distance: '4.5m', angle: 130, radius: 180, status: 'online' },
-    { id: 'peer-3', name: "Campus Lab PC #14", type: 'desktop', os: 'Ubuntu 24.04', zone: 'Science Lab 4', distance: '12m', angle: 220, radius: 240, status: 'online' },
-    { id: 'peer-4', name: "Maya's iPad Pro", type: 'tablet', os: 'iPadOS 18', zone: 'Cafeteria Hub', distance: '18m', angle: 310, radius: 290, status: 'online' },
-    { id: 'peer-5', name: "Liam's Pixel 8", type: 'smartphone', os: 'Android 15', zone: 'Engineering Quad', distance: '25m', angle: 80, radius: 340, status: 'online' },
-    { id: 'peer-6', name: "Prof. Davis Surface", type: 'laptop', os: 'Windows 11', zone: 'Faculty Annex', distance: '38m', angle: 175, radius: 360, status: 'online' }
-  ],
+  peers: [],
 
   // Active Transfers Queue
-  activeTransfers: [
-    {
-      id: 'tx-101',
-      name: 'CS350_Distributed_Systems_Final_Project.zip',
-      size: 142500000, // 142.5 MB
-      transferred: 78500000,
-      speed: 28400000, // 28.4 MB/s
-      type: 'archive',
-      peer: "Jordan's ThinkPad X1",
-      direction: 'sending',
-      status: 'transferring', // transferring, paused, completed, cancelled
-      eta: 3
-    }
-  ],
+  activeTransfers: [],
 
   // Transfer History Log
-  history: [
-    {
-      id: 'tx-100',
-      name: 'Machine_Learning_Lecture_Slides_Week7.pdf',
-      size: 18400000, // 18.4 MB
-      type: 'document',
-      peer: "Campus Lab PC #14",
-      direction: 'receiving',
-      status: 'completed',
-      date: 'Today, 11:42 AM',
-      hash: '9f83a48e71b29a1c8b3'
-    },
-    {
-      id: 'tx-099',
-      name: 'Robotics_Team_CAD_Assembly_v3.step',
-      size: 84200000,
-      type: 'code',
-      peer: "Liam's Pixel 8",
-      direction: 'sending',
-      status: 'completed',
-      date: 'Today, 10:15 AM',
-      hash: '4e28c710f9b634812a0'
-    },
-    {
-      id: 'tx-098',
-      name: 'Hackathon_Pitch_Deck_Final.key',
-      size: 42100000,
-      type: 'document',
-      peer: "Sara's iPhone 15",
-      direction: 'receiving',
-      status: 'completed',
-      date: 'Yesterday',
-      hash: '7b8120dca5e998114f2'
-    },
-    {
-      id: 'tx-097',
-      name: 'Campus_Quad_B-Roll_4K.mp4',
-      size: 524000000,
-      type: 'media',
-      peer: "Maya's iPad Pro",
-      direction: 'sending',
-      status: 'completed',
-      date: 'Yesterday',
-      hash: '3a18e001f56b23d91ca'
-    }
-  ],
+  history: [],
 
   // Study Group Drop Rooms
-  rooms: [
-    {
-      id: 'room-cs350',
-      name: 'CS350 Final Project Team 4',
-      code: '8492',
-      dept: 'Computer Science',
-      members: 4,
-      expiresIn: '4 hours',
-      color: '#6366f1',
-      files: [
-        { name: 'consensus_algorithm_spec.pdf', size: '4.2 MB', uploader: 'Alex (You)', time: '12m ago' },
-        { name: 'benchmark_results_nodes.csv', size: '820 KB', uploader: 'Jordan M.', time: '28m ago' }
-      ]
-    },
-    {
-      id: 'room-hackathon',
-      name: 'Campus Hackathon - Team Genesis',
-      code: '3104',
-      dept: 'Innovation Hub',
-      members: 5,
-      expiresIn: '18 hours',
-      color: '#06b6d4',
-      files: [
-        { name: 'frontend_prototype_assets.zip', size: '36.8 MB', uploader: 'Maya R.', time: '1h ago' },
-        { name: 'pitch_deck_v2.pdf', size: '14.5 MB', uploader: 'Sara K.', time: '2h ago' }
-      ]
-    },
-    {
-      id: 'room-phys',
-      name: 'PHYS 202 Lab Quantum Data',
-      code: '7721',
-      dept: 'Physics Dept',
-      members: 3,
-      expiresIn: '2 hours',
-      color: '#10b981',
-      files: [
-        { name: 'laser_interferometer_raw.dat', size: '112 MB', uploader: 'Prof. Davis', time: '3h ago' }
-      ]
-    }
-  ],
+  rooms: [],
 
   // Settings
   settings: {
@@ -146,17 +42,330 @@ const CampusStore = {
     theme: 'dark',
     discoveryProtocol: 'WebRTC P2P Direct',
     maxConcurrent: 3
+  },
+
+  // Backend Connectivity Status
+  backendConnected: false,
+  networkStatus: {
+    status: 'connecting',
+    local_ip: '127.0.0.1',
+    server_url: window.location.origin
   }
 };
 
-// Initialize State from LocalStorage if available
+// Initialize or retrieve persistent unique device ID
+function initDeviceId() {
+  let devId = localStorage.getItem('campusdrop_device_id');
+  if (!devId) {
+    devId = 'dev_' + Math.random().toString(16).substring(2, 10) + Date.now().toString(16).substring(4);
+    localStorage.setItem('campusdrop_device_id', devId);
+  }
+  CampusStore.myDevice.id = devId;
+
+  // Auto-detect OS/Type
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes('iphone')) {
+    CampusStore.myDevice.type = 'smartphone';
+    CampusStore.myDevice.os = 'iOS';
+    CampusStore.myDevice.name = "My iPhone";
+  } else if (ua.includes('android')) {
+    CampusStore.myDevice.type = 'smartphone';
+    CampusStore.myDevice.os = 'Android';
+    CampusStore.myDevice.name = "My Android Device";
+  } else if (ua.includes('ipad')) {
+    CampusStore.myDevice.type = 'tablet';
+    CampusStore.myDevice.os = 'iPadOS';
+    CampusStore.myDevice.name = "My iPad";
+  } else if (ua.includes('mac')) {
+    CampusStore.myDevice.type = 'laptop';
+    CampusStore.myDevice.os = 'macOS';
+    CampusStore.myDevice.name = "My Mac";
+  } else if (ua.includes('win')) {
+    CampusStore.myDevice.type = 'laptop';
+    CampusStore.myDevice.os = 'Windows';
+    CampusStore.myDevice.name = "My Windows PC";
+  } else if (ua.includes('linux')) {
+    CampusStore.myDevice.type = 'desktop';
+    CampusStore.myDevice.os = 'Linux';
+    CampusStore.myDevice.name = "My Linux Node";
+  }
+}
+
+// ==========================================
+// 2. BACKEND API CLIENT & SYNC
+// ==========================================
+
+async function apiFetch(endpoint, options = {}) {
+  try {
+    const res = await fetch(endpoint, {
+      headers: {
+        'Accept': 'application/json',
+        ...options.headers
+      },
+      ...options
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || `HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (err) {
+    console.warn(`[CampusDrop API] Error on ${endpoint}:`, err.message);
+    throw err;
+  }
+}
+
+// Fetch network telemetry and update nav
+async function syncNetworkStatus() {
+  try {
+    const data = await apiFetch('/api/network/status');
+    CampusStore.networkStatus = data;
+    CampusStore.backendConnected = true;
+    CampusStore.myDevice.ip = data.local_ip;
+
+    const navBadge = document.querySelector('.network-status-badge .network-name');
+    if (navBadge) {
+      navBadge.textContent = `${data.local_ip}:${data.port || 5000}`;
+    }
+    const dot = document.querySelector('.network-status-badge .status-dot');
+    if (dot) {
+      dot.style.backgroundColor = 'var(--status-success)';
+      dot.style.boxShadow = '0 0 10px var(--status-success)';
+    }
+  } catch (e) {
+    CampusStore.backendConnected = false;
+    const navBadge = document.querySelector('.network-status-badge .network-name');
+    if (navBadge) {
+      navBadge.textContent = 'Local Standalone';
+    }
+  }
+}
+
+// Register device with backend
+async function registerDeviceBackend() {
+  try {
+    const payload = {
+      device_id: CampusStore.myDevice.id,
+      name: CampusStore.myDevice.name,
+      type: CampusStore.myDevice.type,
+      ip: CampusStore.myDevice.ip
+    };
+    const res = await apiFetch('/api/devices/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.device) {
+      CampusStore.myDevice.name = res.device.name;
+    }
+  } catch (e) {
+    // Offline fallback
+  }
+}
+
+// Heartbeat timer
+function startHeartbeat() {
+  setInterval(async () => {
+    if (CampusStore.backendConnected) {
+      try {
+        await apiFetch('/api/devices/heartbeat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ device_id: CampusStore.myDevice.id })
+        });
+      } catch (e) {}
+    }
+  }, 15000);
+}
+
+// ==========================================
+// 3. WEBSOCKET REAL-TIME PRESENCE
+// ==========================================
+
+let socket = null;
+
+function initSocketConnection() {
+  if (typeof io !== 'undefined') {
+    try {
+      socket = io(window.location.origin, {
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 2000
+      });
+
+      socket.on('connect', () => {
+        CampusStore.backendConnected = true;
+        socket.emit('register_device', {
+          device_id: CampusStore.myDevice.id,
+          name: CampusStore.myDevice.name,
+          type: CampusStore.myDevice.type,
+          ip: CampusStore.myDevice.ip
+        });
+      });
+
+      socket.on('device_online', (data) => {
+        if (data.device && data.device.id !== CampusStore.myDevice.id) {
+          addOrUpdatePeer(data.device);
+        }
+      });
+
+      socket.on('device_offline', (data) => {
+        if (data.device_id) {
+          removePeer(data.device_id);
+        }
+      });
+
+      socket.on('transfer_requested', (transferData) => {
+        handleIncomingTransferEvent(transferData);
+      });
+
+      socket.on('room_file_dropped', (data) => {
+        if (typeof renderActiveRoomFeed === 'function') {
+          showToast({
+            title: 'New Room File',
+            message: `"${data.filename || 'File'}" was dropped in study room`,
+            type: 'info'
+          });
+          if (typeof fetchRoomsFromBackend === 'function') fetchRoomsFromBackend();
+        }
+      });
+    } catch (e) {
+      console.warn('Socket connection error:', e);
+    }
+  }
+}
+
+function addOrUpdatePeer(device) {
+  const existingIdx = CampusStore.peers.findIndex(p => p.id === device.id);
+  const peerObj = {
+    id: device.id,
+    name: device.name,
+    type: device.type || 'laptop',
+    os: device.hostname || 'Local Peer',
+    zone: device.ip,
+    distance: '3.2m',
+    angle: (CampusStore.peers.length * 55 + 30) % 360,
+    radius: 120 + ((CampusStore.peers.length * 40) % 180),
+    status: 'online'
+  };
+
+  if (existingIdx >= 0) {
+    CampusStore.peers[existingIdx] = { ...CampusStore.peers[existingIdx], ...peerObj };
+  } else {
+    CampusStore.peers.push(peerObj);
+    showToast({
+      title: 'Peer Discovered',
+      message: `${device.name} joined local network`,
+      type: 'info'
+    });
+  }
+
+  if (typeof renderRadarPeers === 'function') {
+    renderRadarPeers();
+  }
+}
+
+function removePeer(deviceId) {
+  CampusStore.peers = CampusStore.peers.filter(p => p.id !== deviceId);
+  if (typeof renderRadarPeers === 'function') {
+    renderRadarPeers();
+  }
+}
+
+function handleIncomingTransferEvent(transfer) {
+  const senderNameEl = document.getElementById('incoming-sender-name');
+  const senderZoneEl = document.getElementById('incoming-sender-zone');
+  const fileNameEl = document.getElementById('incoming-file-name');
+  const fileSizeEl = document.getElementById('incoming-file-size');
+  const fileIconEl = document.getElementById('incoming-file-icon');
+
+  if (senderNameEl) senderNameEl.textContent = transfer.sender_name || transfer.sender_id || 'Campus Peer';
+  if (senderZoneEl) senderZoneEl.textContent = `Direct P2P LAN • File ID: ${transfer.file_id || transfer.id}`;
+  if (fileNameEl) fileNameEl.textContent = transfer.filename || 'Shared File';
+  if (fileSizeEl) fileSizeEl.textContent = formatBytes(transfer.file_size || transfer.size || 10485760);
+  if (fileIconEl) fileIconEl.innerHTML = getCategoryIcon(getFileCategory(transfer.filename || 'file.pdf'));
+
+  openModal('modal-incoming-prompt');
+  playSound('notify');
+
+  const acceptBtn = document.getElementById('btn-accept-incoming');
+  const declineBtn = document.getElementById('btn-decline-incoming');
+
+  if (acceptBtn) {
+    acceptBtn.onclick = async () => {
+      closeModal('modal-incoming-prompt');
+      try {
+        if (transfer.id) {
+          await apiFetch(`/api/transfers/${transfer.id}/accept`, { method: 'POST' });
+        }
+      } catch (e) {}
+
+      // Add to local transfers
+      const newTx = {
+        id: transfer.id || `tx-${Date.now()}`,
+        file_id: transfer.file_id,
+        name: transfer.filename || 'Shared_File',
+        size: transfer.file_size || 10485760,
+        transferred: 0,
+        speed: 34000000,
+        type: getFileCategory(transfer.filename || 'file.pdf'),
+        peer: transfer.sender_name || 'Campus Peer',
+        direction: 'receiving',
+        status: 'transferring',
+        eta: 2
+      };
+      CampusStore.activeTransfers.unshift(newTx);
+      playSound('drop');
+      showToast({
+        title: 'Transfer Accepted',
+        message: `Receiving "${newTx.name}"...`,
+        type: 'success'
+      });
+      updateNavBadge();
+
+      // Trigger actual download when file is ready
+      if (transfer.file_id) {
+        setTimeout(() => {
+          const downloadUrl = `/api/files/${transfer.file_id}/download`;
+          const a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = transfer.filename || 'downloaded_file';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }, 2200);
+      }
+    };
+  }
+
+  if (declineBtn) {
+    declineBtn.onclick = async () => {
+      closeModal('modal-incoming-prompt');
+      try {
+        if (transfer.id) {
+          await apiFetch(`/api/transfers/${transfer.id}/reject`, { method: 'POST' });
+        }
+      } catch (e) {}
+      showToast({
+        title: 'Transfer Declined',
+        message: `Declined file request`,
+        type: 'warning'
+      });
+    };
+  }
+}
+
+// ==========================================
+// 4. THEME & LOCALSTORAGE MANAGEMENT
+// ==========================================
+
 function initLocalStorage() {
   try {
     const savedTheme = localStorage.getItem('campusdrop_theme');
     if (savedTheme) CampusStore.settings.theme = savedTheme;
 
     const savedDevice = localStorage.getItem('campusdrop_device');
-    if (savedDevice) CampusStore.myDevice = JSON.parse(savedDevice);
+    if (savedDevice) CampusStore.myDevice = { ...CampusStore.myDevice, ...JSON.parse(savedDevice) };
 
     const savedSettings = localStorage.getItem('campusdrop_settings');
     if (savedSettings) CampusStore.settings = { ...CampusStore.settings, ...JSON.parse(savedSettings) };
@@ -175,10 +384,6 @@ function saveStore() {
     console.warn('LocalStorage save failed:', e);
   }
 }
-
-// ==========================================
-// 2. THEME ENGINE
-// ==========================================
 
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
@@ -204,7 +409,7 @@ function toggleTheme() {
 }
 
 // ==========================================
-// 3. SYNTHESIZED WEB AUDIO SOUND CHIMES
+// 5. SYNTHESIZED WEB AUDIO SOUND CHIMES
 // ==========================================
 
 let audioCtx = null;
@@ -225,23 +430,20 @@ function playSound(type = 'drop') {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-
     const now = ctx.currentTime;
 
     if (type === 'drop') {
-      // Soft modern AirDrop-style 2-tone melodic chime
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc1.type = 'sine';
       osc2.type = 'sine';
-
-      osc1.frequency.setValueAtTime(587.33, now); // D5
-      osc1.frequency.exponentialRampToValueAtTime(880, now + 0.12); // A5
+      osc1.frequency.setValueAtTime(587.33, now);
+      osc1.frequency.exponentialRampToValueAtTime(880, now + 0.12);
 
       osc2.frequency.setValueAtTime(880, now + 0.12);
-      osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.28); // D6
+      osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.28);
 
       gain.gain.setValueAtTime(0.001, now);
       gain.gain.linearRampToValueAtTime(0.2, now + 0.05);
@@ -256,8 +458,7 @@ function playSound(type = 'drop') {
       osc2.start(now + 0.12);
       osc2.stop(now + 0.45);
     } else if (type === 'success') {
-      // Triumphant soft triad completion
-      const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      const freqs = [523.25, 659.25, 783.99, 1046.50];
       freqs.forEach((f, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -286,13 +487,11 @@ function playSound(type = 'drop') {
       osc.start(now);
       osc.stop(now + 0.22);
     }
-  } catch (e) {
-    // Audio contexts might be blocked until user gesture
-  }
+  } catch (e) {}
 }
 
 // ==========================================
-// 4. TOAST NOTIFICATION ENGINE
+// 6. TOAST NOTIFICATIONS & MODALS
 // ==========================================
 
 function showToast({ title, message, type = 'info', duration = 3800 }) {
@@ -329,10 +528,6 @@ function showToast({ title, message, type = 'info', duration = 3800 }) {
   }, duration);
 }
 
-// ==========================================
-// 5. MODAL MANAGEMENT
-// ==========================================
-
 function openModal(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) {
@@ -349,7 +544,6 @@ function closeModal(modalId) {
   }
 }
 
-// Close on backdrop click
 document.addEventListener('click', (e) => {
   if (e.target.classList.contains('modal-backdrop')) {
     e.target.classList.remove('active');
@@ -358,11 +552,11 @@ document.addEventListener('click', (e) => {
 });
 
 // ==========================================
-// 6. HELPER UTILITIES
+// 7. FORMATTING HELPERS & UI UPDATES
 // ==========================================
 
 function formatBytes(bytes, decimals = 1) {
-  if (bytes === 0) return '0 B';
+  if (!bytes || bytes === 0) return '0 B';
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -375,6 +569,7 @@ function formatSpeed(bytesPerSec) {
 }
 
 function getFileCategory(filename) {
+  if (!filename) return 'document';
   const ext = filename.split('.').pop().toLowerCase();
   if (['pdf', 'doc', 'docx', 'txt', 'rtf', 'odt', 'key', 'pptx'].includes(ext)) return 'document';
   if (['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'heic'].includes(ext)) return 'image';
@@ -415,7 +610,6 @@ function getDeviceIcon(type) {
   }
 }
 
-// Update Active Transfers Badge in Navigation
 function updateNavBadge() {
   const badge = document.getElementById('nav-transfers-count');
   if (badge) {
@@ -425,7 +619,6 @@ function updateNavBadge() {
   }
 }
 
-// Mobile Menu Toggle
 function setupMobileMenu() {
   const menuBtn = document.getElementById('mobile-menu-toggle');
   const drawer = document.getElementById('mobile-drawer');
@@ -436,13 +629,22 @@ function setupMobileMenu() {
   }
 }
 
-// Setup Shared Events
-document.addEventListener('DOMContentLoaded', () => {
+// ==========================================
+// 8. INITIALIZATION LIFECYCLE
+// ==========================================
+
+document.addEventListener('DOMContentLoaded', async () => {
+  initDeviceId();
   initLocalStorage();
   setupMobileMenu();
   updateNavBadge();
 
-  // Setup theme toggle buttons
   const themeBtns = document.querySelectorAll('.theme-toggle-btn');
   themeBtns.forEach(btn => btn.addEventListener('click', toggleTheme));
+
+  // Sync with Backend
+  await syncNetworkStatus();
+  await registerDeviceBackend();
+  initSocketConnection();
+  startHeartbeat();
 });

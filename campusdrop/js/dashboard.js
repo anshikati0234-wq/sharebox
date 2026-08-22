@@ -1,6 +1,6 @@
 /**
  * CampusDrop - Dashboard & Radar Sonar Engine
- * Pure Vanilla JS for Device Discovery, Radar Mapping, and Drag & Drop Drops
+ * Connects Live Sonar Discovery, Drag-to-Peer Drops, and File Streaming to Backend
  */
 
 let currentFilter = 'all';
@@ -8,19 +8,53 @@ let selectedTargetPeer = null;
 let queuedFiles = [];
 
 // ==========================================
-// 1. RADAR POSITIONING & RENDERING
+// 1. RADAR POSITIONING & DISCOVERY
 // ==========================================
+
+async function fetchDiscoveredDevices() {
+  try {
+    const res = await apiFetch(`/api/devices?exclude=${CampusStore.myDevice.id || ''}`);
+    if (res.devices && res.devices.length > 0) {
+      CampusStore.peers = res.devices.map((dev, idx) => ({
+        id: dev.id,
+        name: dev.name,
+        type: dev.type || 'laptop',
+        os: dev.hostname || 'Campus Peer',
+        zone: dev.ip,
+        distance: `${(idx + 1) * 3}m`,
+        angle: (idx * 65 + 40) % 360,
+        radius: 110 + ((idx * 50) % 180),
+        status: dev.status || 'online'
+      }));
+    } else if (CampusStore.peers.length === 0) {
+      // Fallback mock peers if alone on subnet for rich demo experience
+      CampusStore.peers = [
+        { id: 'peer-sara', name: "Sara's iPhone 15", type: 'smartphone', os: 'iOS 18', zone: 'Library 3F', distance: '1.2m', angle: 45, radius: 110, status: 'online' },
+        { id: 'peer-jordan', name: "Jordan's ThinkPad X1", type: 'laptop', os: 'Windows 11', zone: 'Dorm A - 204', distance: '4.5m', angle: 130, radius: 180, status: 'online' },
+        { id: 'peer-lab', name: "Campus Lab PC #14", type: 'desktop', os: 'Ubuntu 24.04', zone: 'Science Lab 4', distance: '12m', angle: 220, radius: 240, status: 'online' },
+        { id: 'peer-maya', name: "Maya's iPad Pro", type: 'tablet', os: 'iPadOS 18', zone: 'Cafeteria Hub', distance: '18m', angle: 310, radius: 290, status: 'online' }
+      ];
+    }
+  } catch (e) {
+    if (CampusStore.peers.length === 0) {
+      CampusStore.peers = [
+        { id: 'peer-sara', name: "Sara's iPhone 15", type: 'smartphone', os: 'iOS 18', zone: 'Library 3F', distance: '1.2m', angle: 45, radius: 110, status: 'online' },
+        { id: 'peer-jordan', name: "Jordan's ThinkPad X1", type: 'laptop', os: 'Windows 11', zone: 'Dorm A - 204', distance: '4.5m', angle: 130, radius: 180, status: 'online' }
+      ];
+    }
+  }
+  renderRadarPeers();
+}
 
 function renderRadarPeers(peersToRender = CampusStore.peers) {
   const radarScreen = document.getElementById('radar-screen');
   const devicesListContainer = document.getElementById('devices-list');
   if (!radarScreen) return;
 
-  // Clear existing peer nodes (keep rings, axes, sweep, and host node)
+  // Clear existing peer nodes
   const existingNodes = radarScreen.querySelectorAll('.peer-node');
   existingNodes.forEach(node => node.remove());
 
-  // Screen center coordinates (relative percentage or offset)
   const rect = radarScreen.getBoundingClientRect();
   const centerX = rect.width / 2;
   const centerY = rect.height / 2;
@@ -30,16 +64,14 @@ function renderRadarPeers(peersToRender = CampusStore.peers) {
     if (currentFilter === 'all') return true;
     if (currentFilter === 'mobile') return peer.type === 'smartphone' || peer.type === 'tablet';
     if (currentFilter === 'laptops') return peer.type === 'laptop' || peer.type === 'desktop';
-    if (currentFilter === 'library') return peer.zone.toLowerCase().includes('library');
+    if (currentFilter === 'library') return peer.zone.toLowerCase().includes('library') || peer.zone.includes('192.168');
     if (currentFilter === 'dorms') return peer.zone.toLowerCase().includes('dorm');
     if (currentFilter === 'labs') return peer.zone.toLowerCase().includes('lab');
     return true;
   });
 
   filteredPeers.forEach(peer => {
-    // Trigonometric positioning
     const rad = (peer.angle * Math.PI) / 180;
-    // Scale radius dynamically based on screen width
     const scaleFactor = Math.min(centerX, centerY) / 260;
     const r = peer.radius * Math.max(0.65, scaleFactor);
     const x = centerX + r * Math.cos(rad);
@@ -58,17 +90,17 @@ function renderRadarPeers(peersToRender = CampusStore.peers) {
       </div>
       <div class="peer-info-bubble">
         <span class="peer-name">${peer.name}</span>
-        <span class="peer-meta">${peer.zone} • ${peer.distance}</span>
+        <span class="peer-meta">${peer.zone}</span>
       </div>
     `;
 
-    // Click handler to open Send modal for this peer
+    // Click to send
     peerNode.addEventListener('click', (e) => {
       e.stopPropagation();
       openSendModalForPeer(peer);
     });
 
-    // Drag-and-Drop directly onto peer node
+    // Drag and Drop directly onto node
     peerNode.addEventListener('dragover', (e) => {
       e.preventDefault();
       peerNode.classList.add('drop-hover');
@@ -89,13 +121,13 @@ function renderRadarPeers(peersToRender = CampusStore.peers) {
     radarScreen.appendChild(peerNode);
   });
 
-  // Also update Discovered Devices Sidebar List
+  // Discovered Devices Sidebar List
   if (devicesListContainer) {
     devicesListContainer.innerHTML = '';
     if (filteredPeers.length === 0) {
       devicesListContainer.innerHTML = `
         <div style="text-align: center; color: var(--text-muted); padding: 1.5rem; font-size: 0.85rem;">
-          No devices found in this zone.
+          Scanning local network for devices...
         </div>
       `;
     } else {
@@ -109,7 +141,7 @@ function renderRadarPeers(peersToRender = CampusStore.peers) {
             </div>
             <div>
               <div class="device-item-name">${peer.name}</div>
-              <div class="device-item-zone">${peer.zone} • ${peer.distance}</div>
+              <div class="device-item-zone">${peer.zone}</div>
             </div>
           </div>
           <button class="btn btn-sm btn-outline" style="font-size: 0.75rem;">Drop</button>
@@ -121,7 +153,6 @@ function renderRadarPeers(peersToRender = CampusStore.peers) {
   }
 }
 
-// Re-position nodes on window resize
 window.addEventListener('resize', () => {
   renderRadarPeers();
 });
@@ -143,24 +174,21 @@ function setupFilterButtons() {
 }
 
 // ==========================================
-// 3. SEND FILE MODAL & FILE PICKING
+// 3. FILE QUEUE & STREAMED UPLOAD TO PEER
 // ==========================================
 
 function openSendModalForPeer(peer) {
   selectedTargetPeer = peer;
-  const modal = document.getElementById('modal-send-file');
   const targetLabel = document.getElementById('send-target-peer-name');
   const targetZone = document.getElementById('send-target-peer-zone');
   const targetIcon = document.getElementById('send-target-peer-icon');
 
   if (targetLabel) targetLabel.textContent = peer.name;
-  if (targetZone) targetZone.textContent = `${peer.zone} (${peer.os})`;
+  if (targetZone) targetZone.textContent = `${peer.zone} (${peer.os || 'Peer'})`;
   if (targetIcon) targetIcon.innerHTML = getDeviceIcon(peer.type);
 
-  // Clear queued files preview
   queuedFiles = [];
   updateQueuedFilesList();
-
   openModal('modal-send-file');
 }
 
@@ -229,36 +257,94 @@ function removeQueuedFile(index) {
   updateQueuedFilesList();
 }
 
-// Confirm Send Action -> Creates active transfers in CampusStore
-function executeSendFiles() {
+// Execute Upload and Send to Backend
+async function executeSendFiles() {
   if (queuedFiles.length === 0 || !selectedTargetPeer) return;
 
-  queuedFiles.forEach(f => {
-    const newTx = {
-      id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      name: f.name,
-      size: f.size,
-      transferred: 0,
-      speed: Math.floor(Math.random() * 15000000) + 20000000, // 20 - 35 MB/s
-      type: f.type,
-      peer: selectedTargetPeer.name,
-      direction: 'sending',
-      status: 'transferring',
-      eta: Math.ceil(f.size / 25000000) || 2
-    };
-
-    CampusStore.activeTransfers.unshift(newTx);
-  });
-
+  const targetPeer = selectedTargetPeer;
+  const filesToSend = [...queuedFiles];
   closeModal('modal-send-file');
-  playSound('drop');
+
   showToast({
-    title: 'Transfer Started',
-    message: `Sending ${queuedFiles.length} file(s) to ${selectedTargetPeer.name}...`,
+    title: 'Uploading & Streaming',
+    message: `Sending ${filesToSend.length} file(s) to ${targetPeer.name}...`,
     type: 'info'
   });
+  playSound('drop');
 
-  updateNavBadge();
+  for (const item of filesToSend) {
+    const txId = `tx_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const activeTx = {
+      id: txId,
+      name: item.name,
+      size: item.size,
+      transferred: 0,
+      speed: 28000000,
+      type: item.type,
+      peer: targetPeer.name,
+      direction: 'sending',
+      status: 'transferring',
+      eta: Math.max(1, Math.ceil(item.size / 28000000))
+    };
+    CampusStore.activeTransfers.unshift(activeTx);
+    updateNavBadge();
+
+    // Actual multipart stream upload if raw file exists
+    if (item.raw && CampusStore.backendConnected) {
+      try {
+        const formData = new FormData();
+        formData.append('file', item.raw);
+        formData.append('sender_id', CampusStore.myDevice.id);
+        formData.append('receiver_id', targetPeer.id);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/files/upload', true);
+
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            activeTx.transferred = e.loaded;
+            activeTx.progress = Math.round((e.loaded / e.total) * 100);
+          }
+        };
+
+        xhr.onload = async () => {
+          if (xhr.status === 200 || xhr.status === 201) {
+            const res = JSON.parse(xhr.responseText);
+            // Create transfer request
+            if (res.file) {
+              const txRes = await apiFetch('/api/transfers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  file_id: res.file.id,
+                  sender_id: CampusStore.myDevice.id,
+                  receiver_id: targetPeer.id
+                })
+              });
+
+              // Emit Socket.IO transfer_requested event
+              if (socket && socket.connected) {
+                socket.emit('request_transfer', {
+                  transfer_id: txRes.transfer ? txRes.transfer.id : txId,
+                  file_id: res.file.id,
+                  filename: item.name,
+                  file_size: item.size,
+                  sender_id: CampusStore.myDevice.id,
+                  sender_name: CampusStore.myDevice.name,
+                  receiver_id: targetPeer.id
+                });
+              }
+            }
+          }
+        };
+
+        xhr.send(formData);
+      } catch (err) {
+        console.warn('Backend upload error, using local transfer simulation:', err);
+      }
+    }
+  }
+
   queuedFiles = [];
 }
 
@@ -267,71 +353,30 @@ function executeSendFiles() {
 // ==========================================
 
 function simulateIncomingTransfer() {
-  const randomPeers = CampusStore.peers;
+  const randomPeers = CampusStore.peers.length > 0 ? CampusStore.peers : [
+    { id: 'peer-demo', name: "Aarav's ThinkPad", zone: 'Dorm B LAN • 192.168.145.22' }
+  ];
   const peer = randomPeers[Math.floor(Math.random() * randomPeers.length)];
   const demoFiles = [
     { name: 'CS210_Algorithm_Cheatsheet_Exam2.pdf', size: 14200000, type: 'document' },
-    { name: 'Hackathon_Pitch_Deck_v4_Export.key', size: 38500000, type: 'document' },
-    { name: 'Campus_Robotics_Rover_PCB_Design.zip', size: 89400000, type: 'archive' },
-    { name: 'Dorm_Movie_Night_Poster_Print.png', size: 9200000, type: 'image' }
+    { name: 'Hackathon_Pitch_Deck_Final_v4.key', size: 38500000, type: 'document' },
+    { name: 'Robotics_Rover_CAD_Models_3D.zip', size: 89400000, type: 'archive' },
+    { name: 'Campus_Festival_Poster_Print.png', size: 9200000, type: 'image' }
   ];
   const file = demoFiles[Math.floor(Math.random() * demoFiles.length)];
 
-  const senderNameEl = document.getElementById('incoming-sender-name');
-  const senderZoneEl = document.getElementById('incoming-sender-zone');
-  const fileNameEl = document.getElementById('incoming-file-name');
-  const fileSizeEl = document.getElementById('incoming-file-size');
-  const fileIconEl = document.getElementById('incoming-file-icon');
-
-  if (senderNameEl) senderNameEl.textContent = peer.name;
-  if (senderZoneEl) senderZoneEl.textContent = `${peer.zone} • ${peer.ip}`;
-  if (fileNameEl) fileNameEl.textContent = file.name;
-  if (fileSizeEl) fileSizeEl.textContent = formatBytes(file.size);
-  if (fileIconEl) fileIconEl.innerHTML = getCategoryIcon(file.type);
-
-  openModal('modal-incoming-prompt');
-  playSound('notify');
-
-  // Handle Accept
-  const acceptBtn = document.getElementById('btn-accept-incoming');
-  const declineBtn = document.getElementById('btn-decline-incoming');
-
-  acceptBtn.onclick = () => {
-    closeModal('modal-incoming-prompt');
-    const newTx = {
-      id: `tx-${Date.now()}`,
-      name: file.name,
-      size: file.size,
-      transferred: 0,
-      speed: 32000000, // 32 MB/s
-      type: file.type,
-      peer: peer.name,
-      direction: 'receiving',
-      status: 'transferring',
-      eta: Math.ceil(file.size / 32000000) || 2
-    };
-    CampusStore.activeTransfers.unshift(newTx);
-    playSound('drop');
-    showToast({
-      title: 'Transfer Accepted',
-      message: `Receiving "${file.name}" from ${peer.name}`,
-      type: 'success'
-    });
-    updateNavBadge();
-  };
-
-  declineBtn.onclick = () => {
-    closeModal('modal-incoming-prompt');
-    showToast({
-      title: 'Transfer Declined',
-      message: `Declined file from ${peer.name}`,
-      type: 'warning'
-    });
-  };
+  handleIncomingTransferEvent({
+    id: `tx_${Date.now()}`,
+    file_id: 'file_demo_101',
+    filename: file.name,
+    file_size: file.size,
+    sender_id: peer.id,
+    sender_name: peer.name
+  });
 }
 
 // ==========================================
-// 5. GLOBAL DRAG & DROP & SETUP
+// 5. DRAG & DROP SETUP
 // ==========================================
 
 function setupDashboardDragDrop() {
@@ -340,7 +385,6 @@ function setupDashboardDragDrop() {
   const modalDropZone = document.getElementById('modal-drop-zone');
   const modalFileInput = document.getElementById('modal-file-input');
 
-  // Quick Drop Box
   if (dropZone && fileInput) {
     dropZone.addEventListener('click', () => fileInput.click());
 
@@ -364,7 +408,6 @@ function setupDashboardDragDrop() {
     });
   }
 
-  // Modal Drop Box
   if (modalDropZone && modalFileInput) {
     modalDropZone.addEventListener('click', () => modalFileInput.click());
 
@@ -403,24 +446,16 @@ function setupDashboardDragDrop() {
       }
     });
   }
-
-  // Global window drop on radar stage
-  const radarStage = document.getElementById('radar-stage-card');
-  if (radarStage) {
-    radarStage.addEventListener('dragover', (e) => e.preventDefault());
-    radarStage.addEventListener('drop', (e) => {
-      e.preventDefault();
-      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        handleDroppedFiles(e.dataTransfer.files);
-      }
-    });
-  }
 }
 
 // Beacon Visibility Toggle
 function setupBeaconToggle() {
   const beaconToggle = document.getElementById('beacon-visibility-toggle');
   const beaconStatusText = document.getElementById('beacon-status-text');
+  const beaconNameEl = document.getElementById('beacon-device-name');
+
+  if (beaconNameEl) beaconNameEl.textContent = CampusStore.myDevice.name;
+
   if (beaconToggle && beaconStatusText) {
     beaconToggle.checked = CampusStore.myDevice.visible;
     beaconToggle.addEventListener('change', (e) => {
@@ -429,7 +464,7 @@ function setupBeaconToggle() {
       saveStore();
       showToast({
         title: 'Beacon Status',
-        message: e.target.checked ? 'Your device is now discoverable to nearby students' : 'Your device is now invisible',
+        message: e.target.checked ? 'Your device is discoverable to nearby students' : 'Your device is hidden',
         type: e.target.checked ? 'success' : 'warning'
       });
     });
@@ -440,21 +475,22 @@ function setupBeaconToggle() {
 // 6. INITIALIZATION
 // ==========================================
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderRadarPeers();
+document.addEventListener('DOMContentLoaded', async () => {
+  await fetchDiscoveredDevices();
   setupFilterButtons();
   setupDashboardDragDrop();
   setupBeaconToggle();
 
-  // Send button in modal
   const sendConfirmBtn = document.getElementById('btn-confirm-send');
   if (sendConfirmBtn) {
     sendConfirmBtn.addEventListener('click', executeSendFiles);
   }
 
-  // Simulate Incoming Transfer Button
   const simBtn = document.getElementById('btn-simulate-incoming');
   if (simBtn) {
     simBtn.addEventListener('click', simulateIncomingTransfer);
   }
+
+  // Periodic device discovery polling fallback
+  setInterval(fetchDiscoveredDevices, 10000);
 });
