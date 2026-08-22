@@ -1,0 +1,177 @@
+/* ==========================================================================
+   CampusDrop - Responsive Design Breakpoints
+   Optimized for Desktop, Laptop, iPad/Tablet, iPhone & Android Viewports
+   ========================================================================== */
+
+/* --- Laptops & Small Desktops (<= 1100px) --- */
+@media (max-width: 1100px) {
+  .dashboard-layout {
+    grid-template-columns: 1fr 300px;
+  }
+  
+  .stats-banner-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+}
+
+/* --- Tablets & iPad Landscape/Portrait (<= 860px) --- */
+@media (max-width: 860px) {
+  .nav-links {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dashboard-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .radar-stage-card {
+    min-height: 520px;
+  }
+
+  .radar-ring-4 {
+    width: 420px;
+    height: 420px;
+  }
+
+  .radar-sweep {
+    width: 420px;
+    height: 420px;
+  }
+
+  .stats-banner-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .history-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-input-wrapper {
+    max-width: 100%;
+  }
+
+  .category-tabs {
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 0.5rem;
+  }
+
+  /* Room Page Grid */
+  .rooms-grid-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Settings Grid */
+  .settings-grid-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* --- Mobile Phones - iPhone / Android (<= 560px) --- */
+@media (max-width: 560px) {
+  .container {
+    padding: 0 1rem;
+  }
+
+  :root {
+    --header-height: 64px;
+  }
+
+  .nav-brand {
+    font-size: 1.15rem;
+  }
+
+  .network-status-badge span.network-name {
+    display: none;
+  }
+
+  .radar-stage-card {
+    padding: 1rem;
+    min-height: 440px;
+  }
+
+  .radar-screen-wrapper {
+    min-height: 380px;
+  }
+
+  .radar-ring-1 { width: 100px; height: 100px; }
+  .radar-ring-2 { width: 190px; height: 190px; }
+  .radar-ring-3 { width: 280px; height: 280px; }
+  .radar-ring-4 { display: none; }
+
+  .radar-sweep {
+    width: 280px;
+    height: 280px;
+  }
+
+  .host-avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  .peer-avatar {
+    width: 40px;
+    height: 40px;
+  }
+
+  .peer-name {
+    font-size: 0.65rem;
+    padding: 0.15rem 0.4rem;
+  }
+
+  .stats-banner-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-content {
+    padding: 1.25rem;
+    border-radius: var(--radius-lg);
+  }
+
+  #toast-container {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+  }
+
+  .toast {
+    min-width: auto;
+    max-width: 100%;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    gap: 0.75rem;
+    text-align: center;
+  }
+
+  /* Transferred Table Mobile View */
+  .transfers-table th:nth-child(3),
+  .transfers-table td:nth-child(3),
+  .transfers-table th:nth-child(5),
+  .transfers-table td:nth-child(5) {
+    display: none;
+  }
+
+  .btn-lg {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.95rem;
+  }
+}

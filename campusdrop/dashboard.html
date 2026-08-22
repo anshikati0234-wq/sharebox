@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CampusDrop Radar Discovery - Discover nearby peers on campus Wi-Fi and drop files instantly.">
+  <title>CampusDrop — Radar Discovery</title>
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+  <!-- Global Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="brand-icon-wrapper">
+          <div class="brand-pulse"></div>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+            <path d="M2 12h20"/>
+          </svg>
+        </div>
+        <span>Campus<span class="text-gradient">Drop</span></span>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <ul class="nav-links">
+        <li><a href="index.html" class="nav-link">Home</a></li>
+        <li><a href="dashboard.html" class="nav-link active">Radar Discovery</a></li>
+        <li>
+          <a href="transfers.html" class="nav-link">
+            Transfers
+            <span class="badge badge-primary" id="nav-transfers-count" style="display: none; font-size: 0.65rem; padding: 2px 6px;">0</span>
+          </a>
+        </li>
+        <li><a href="rooms.html" class="nav-link">Study Rooms</a></li>
+        <li><a href="settings.html" class="nav-link">Settings</a></li>
+      </ul>
+
+      <!-- Right Nav Actions -->
+      <div class="nav-actions">
+        <div class="network-status-badge">
+          <div class="status-dot"></div>
+          <span class="network-name">eduroam (10.142.68.21)</span>
+        </div>
+
+        <button class="theme-toggle-btn" aria-label="Toggle Dark/Light Mode" title="Toggle Theme">
+          <svg class="theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5" fill="currentColor"/>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Open Mobile Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="dashboard.html" class="nav-link active">Radar Discovery</a>
+    <a href="transfers.html" class="nav-link">Transfers Hub</a>
+    <a href="rooms.html" class="nav-link">Study Rooms</a>
+    <a href="settings.html" class="nav-link">Settings</a>
+  </div>
+
+  <!-- Main Dashboard Content -->
+  <main class="container">
+    <div class="dashboard-layout">
+      
+      <!-- Center Sonar Radar Stage -->
+      <section class="glass-panel radar-stage-card" id="radar-stage-card">
+        
+        <!-- Radar Toolbar -->
+        <div class="radar-header">
+          <div class="radar-title-group">
+            <h2>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+                <path d="M2 12h20"/>
+              </svg>
+              Campus Sonar Radar
+            </h2>
+            <span style="font-size: 0.8rem; color: var(--text-secondary);">Click any peer node or drag files onto them to initiate transfer</span>
+          </div>
+
+          <!-- Zone / Type Filters -->
+          <div class="radar-filter-bar">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="library">Library</button>
+            <button class="filter-btn" data-filter="dorms">Dorms</button>
+            <button class="filter-btn" data-filter="labs">Science Labs</button>
+            <button class="filter-btn" data-filter="mobile">Mobile</button>
+            <button class="filter-btn" data-filter="laptops">Laptops</button>
+          </div>
+        </div>
+
+        <!-- Radar Canvas Screen Container -->
+        <div class="radar-screen-wrapper" id="radar-screen">
+          
+          <!-- Concentric Distance Rings -->
+          <div class="radar-ring radar-ring-1" data-zone="Within 5m"></div>
+          <div class="radar-ring radar-ring-2" data-zone="Library 3F"></div>
+          <div class="radar-ring radar-ring-3" data-zone="Dorm LAN"></div>
+          <div class="radar-ring radar-ring-4" data-zone="Campus Quad"></div>
+
+          <!-- Axes Crosshairs -->
+          <div class="radar-axis-h"></div>
+          <div class="radar-axis-v"></div>
+
+          <!-- Sweeping Radar Beam -->
+          <div class="radar-sweep"></div>
+
+          <!-- Center Host / You Node -->
+          <div class="center-host-node" id="host-node" title="You (Alex's MacBook Pro)">
+            <div class="host-avatar">
+              <div class="host-pulse-ring"></div>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2">
+                <rect x="3" y="4" width="18" height="12" rx="2"/>
+                <path d="M2 20h20"/>
+              </svg>
+            </div>
+            <span class="host-label">You (Broadcasting)</span>
+          </div>
+
+          <!-- Discovered Peer Nodes will be injected here dynamically by dashboard.js -->
+
+        </div>
+
+      </section>
+
+      <!-- Right Action Sidebar -->
+      <aside class="dashboard-sidebar">
+        
+        <!-- Beacon Status Card -->
+        <div class="glass-panel beacon-card">
+          <div class="beacon-header">
+            <h3 style="font-size: 1rem;">My Campus Beacon</h3>
+            <div class="beacon-toggle-wrapper">
+              <label class="switch" title="Toggle Discovery Visibility">
+                <input type="checkbox" id="beacon-visibility-toggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="beacon-details">
+            <div class="beacon-detail-row">
+              <span class="text-secondary">Device Alias:</span>
+              <strong id="beacon-device-name">Alex's MacBook Pro</strong>
+            </div>
+            <div class="beacon-detail-row">
+              <span class="text-secondary">Zone:</span>
+              <span>Library 3F (Quiet)</span>
+            </div>
+            <div class="beacon-detail-row">
+              <span class="text-secondary">Visibility:</span>
+              <span id="beacon-status-text" class="text-gradient" style="font-weight: 600;">Visible on Campus</span>
+            </div>
+            <div class="beacon-detail-row">
+              <span class="text-secondary">Local LAN IP:</span>
+              <span class="font-mono">10.142.68.21</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Drop Zone -->
+        <div class="glass-panel" style="padding: 1.25rem;">
+          <h3 style="font-size: 1rem; margin-bottom: 0.75rem;">Quick File Drop</h3>
+          
+          <div class="quick-drop-box" id="quick-drop-target">
+            <div class="drop-icon-anim">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <div>
+              <div style="font-weight: 700; font-size: 0.9rem;">Drop any file to send</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">Auto-targets selected peer</div>
+            </div>
+            <input type="file" id="quick-file-input" multiple style="display: none;">
+          </div>
+        </div>
+
+        <!-- Discovered Peers Quick List -->
+        <div class="glass-panel devices-list-card">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+            <h3 style="font-size: 1rem;">Discovered Peers</h3>
+            <span class="badge badge-success">Online</span>
+          </div>
+
+          <div id="devices-list" style="overflow-y: auto; max-height: 230px;">
+            <!-- Dynamically rendered list of peers -->
+          </div>
+
+          <!-- Simulate Incoming File Demo Action -->
+          <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color); text-align: center;">
+            <button class="btn btn-sm btn-outline" id="btn-simulate-incoming" style="width: 100%;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
+              Simulate Incoming File
+            </button>
+            <span style="font-size: 0.7rem; color: var(--text-muted); display: block; margin-top: 4px;">Demo peer sending file to you</span>
+          </div>
+        </div>
+
+      </aside>
+
+    </div>
+  </main>
+
+  <!-- ==========================================================================
+       MODALS
+       ========================================================================== -->
+
+  <!-- Modal: Send File to Peer -->
+  <div class="modal-backdrop" id="modal-send-file">
+    <div class="modal-content">
+      <button class="modal-close-btn" onclick="closeModal('modal-send-file')" aria-label="Close Modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+          <div id="send-target-peer-icon" style="color: var(--accent-primary); width: 36px; height: 36px; background: rgba(99, 102, 241, 0.15); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;"></div>
+          <div>
+            <h3 class="modal-title" id="send-target-peer-name">Send File to Peer</h3>
+            <span id="send-target-peer-zone" style="font-size: 0.8rem; color: var(--text-secondary);"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drop Target Inside Modal -->
+      <div class="quick-drop-box" id="modal-drop-zone" style="padding: 1.25rem; margin-bottom: 1rem;">
+        <div class="drop-icon-anim" style="width: 42px; height: 42px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <div>
+          <div style="font-weight: 700; font-size: 0.875rem;">Click or drag files here</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Add documents, slides, images, or archives</div>
+        </div>
+        <input type="file" id="modal-file-input" multiple style="display: none;">
+      </div>
+
+      <!-- Queued Files Container -->
+      <div style="margin-bottom: 1rem;">
+        <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem; display: block;">Files to Transfer:</span>
+        <div id="modal-queued-files" style="max-height: 180px; overflow-y: auto;">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModal('modal-send-file')">Cancel</button>
+        <button class="btn btn-primary" id="btn-confirm-send">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Send Files
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Incoming Transfer Request Prompt -->
+  <div class="modal-backdrop" id="modal-incoming-prompt">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header" style="text-align: center;">
+        <div style="width: 56px; height: 56px; border-radius: 50%; background: var(--accent-gradient-glow); color: var(--accent-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </div>
+        <h3 class="modal-title">Incoming File Transfer</h3>
+        <span style="font-size: 0.85rem; color: var(--text-secondary);">A nearby campus peer wants to send you a file</span>
+      </div>
+
+      <div class="glass-panel" style="padding: 1.25rem; margin-bottom: 1.5rem;">
+        <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1rem;">
+          <div id="incoming-file-icon" style="color: var(--accent-primary); width: 42px; height: 42px; background: rgba(99, 102, 241, 0.15); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;"></div>
+          <div>
+            <div id="incoming-file-name" style="font-weight: 700; font-size: 0.95rem;">Lecture_Slides.pdf</div>
+            <div id="incoming-file-size" style="font-size: 0.8rem; color: var(--text-muted);">18.4 MB</div>
+          </div>
+        </div>
+
+        <div style="font-size: 0.825rem; display: flex; flex-direction: column; gap: 0.4rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
+          <div style="display: flex; justify-content: space-between;">
+            <span class="text-secondary">Sender:</span>
+            <strong id="incoming-sender-name">Sara's iPhone 15</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span class="text-secondary">Location & IP:</span>
+            <span id="incoming-sender-zone" class="font-mono" style="font-size: 0.75rem;">Library 3F • 10.142.68.88</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions" style="justify-content: space-between;">
+        <button class="btn btn-danger" id="btn-decline-incoming" style="flex: 1;">Decline</button>
+        <button class="btn btn-primary" id="btn-accept-incoming" style="flex: 1;">Accept Transfer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/app.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

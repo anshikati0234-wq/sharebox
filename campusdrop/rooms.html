@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CampusDrop Study Rooms - Create shared drop zones with PIN codes and QR codes for group projects and hackathons.">
+  <title>CampusDrop — Study Drop Rooms</title>
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <style>
+    .rooms-grid-layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+      min-height: calc(100vh - var(--header-height) - 120px);
+    }
+    .room-card.selected {
+      border-color: var(--accent-primary) !important;
+      background: var(--bg-card-hover) !important;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.25);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Global Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="brand-icon-wrapper">
+          <div class="brand-pulse"></div>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+            <path d="M2 12h20"/>
+          </svg>
+        </div>
+        <span>Campus<span class="text-gradient">Drop</span></span>
+      </a>
+
+      <!-- Desktop Navigation Links -->
+      <ul class="nav-links">
+        <li><a href="index.html" class="nav-link">Home</a></li>
+        <li><a href="dashboard.html" class="nav-link">Radar Discovery</a></li>
+        <li>
+          <a href="transfers.html" class="nav-link">
+            Transfers
+            <span class="badge badge-primary" id="nav-transfers-count" style="display: none; font-size: 0.65rem; padding: 2px 6px;">0</span>
+          </a>
+        </li>
+        <li><a href="rooms.html" class="nav-link active">Study Rooms</a></li>
+        <li><a href="settings.html" class="nav-link">Settings</a></li>
+      </ul>
+
+      <!-- Right Nav Actions -->
+      <div class="nav-actions">
+        <div class="network-status-badge">
+          <div class="status-dot"></div>
+          <span class="network-name">Rooms Active</span>
+        </div>
+
+        <button class="theme-toggle-btn" aria-label="Toggle Dark/Light Mode" title="Toggle Theme">
+          <svg class="theme-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5" fill="currentColor"/>
+            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+
+        <button class="btn btn-primary btn-sm" onclick="openModal('modal-create-room')">+ Create Room</button>
+
+        <button class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Open Mobile Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer">
+    <a href="index.html" class="nav-link">Home</a>
+    <a href="dashboard.html" class="nav-link">Radar Discovery</a>
+    <a href="transfers.html" class="nav-link">Transfers Hub</a>
+    <a href="rooms.html" class="nav-link active">Study Rooms</a>
+    <a href="settings.html" class="nav-link">Settings</a>
+  </div>
+
+  <!-- Main Content -->
+  <main class="container">
+    
+    <!-- Top Header Bar -->
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <h1 style="font-size: 1.5rem;">Study Drop Rooms</h1>
+        <p style="font-size: 0.85rem; color: var(--text-secondary);">Shared drop zones with instant PIN pairing for study groups, labs, and dorms.</p>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn btn-secondary" onclick="openModal('modal-join-room')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          Join with PIN
+        </button>
+        <button class="btn btn-primary" onclick="openModal('modal-create-room')">
+          + Create New Room
+        </button>
+      </div>
+    </div>
+
+    <div class="rooms-grid-layout">
+      
+      <!-- Left Column: Available Rooms -->
+      <aside style="display: flex; flex-direction: column; gap: 1rem;">
+        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em;">
+          Active Campus Rooms
+        </div>
+        
+        <div id="rooms-cards-grid" style="display: flex; flex-direction: column; gap: 1rem;">
+          <!-- Dynamically populated room cards -->
+        </div>
+      </aside>
+
+      <!-- Right Column: Active Room Drop Feed -->
+      <section class="glass-panel" style="padding: 1.75rem; display: flex; flex-direction: column;">
+        
+        <!-- Active Room Header -->
+        <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <h2 id="active-room-name" style="font-size: 1.35rem;">CS350 Final Project Team 4</h2>
+              <span class="badge badge-primary" id="active-room-pin">Room PIN: 8492</span>
+            </div>
+            <span id="active-room-dept" style="font-size: 0.825rem; color: var(--text-secondary); margin-top: 2px; display: block;">Computer Science Department</span>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <button class="btn btn-sm btn-secondary" id="btn-show-room-qr">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              Show QR Code
+            </button>
+            <button class="btn btn-sm btn-outline" id="btn-copy-room-link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              Share Link
+            </button>
+          </div>
+        </div>
+
+        <!-- Room Upload Dropzone Target -->
+        <div class="quick-drop-box" id="room-dropzone" style="padding: 1.25rem; margin-bottom: 1.5rem;">
+          <div class="drop-icon-anim" style="width: 44px; height: 44px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-weight: 700; font-size: 0.95rem;">Drop files into this study room</div>
+            <div style="font-size: 0.775rem; color: var(--text-muted);">Instantly available to all room members on LAN</div>
+          </div>
+          <input type="file" id="room-file-input" multiple style="display: none;">
+        </div>
+
+        <!-- Room Shared Files Feed -->
+        <div style="flex: 1;">
+          <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.75rem;">Shared Room Files</div>
+          <div id="room-files-feed">
+            <!-- Dynamically populated files -->
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==========================================================================
+       MODALS
+       ========================================================================== -->
+
+  <!-- Modal: Create Room -->
+  <div class="modal-backdrop" id="modal-create-room">
+    <div class="modal-content">
+      <button class="modal-close-btn" onclick="closeModal('modal-create-room')" aria-label="Close Modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="modal-header">
+        <h3 class="modal-title">Create Study Drop Room</h3>
+        <span style="font-size: 0.825rem; color: var(--text-secondary);">Set up an ephemeral peer-to-peer drop room for your group.</span>
+      </div>
+
+      <form id="form-create-room">
+        <div class="input-group">
+          <label class="input-label" for="new-room-name">Room Name</label>
+          <input type="text" id="new-room-name" class="input-field" placeholder="e.g. CS101 Study Session" required>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label" for="new-room-dept">Department / Course (Optional)</label>
+          <input type="text" id="new-room-dept" class="input-field" placeholder="e.g. Engineering Quad">
+        </div>
+
+        <div class="input-group">
+          <label class="input-label" for="new-room-pin">4-Digit Security PIN (Leave blank for auto-generate)</label>
+          <input type="text" id="new-room-pin" class="input-field" maxlength="4" placeholder="e.g. 5821">
+        </div>
+
+        <div class="input-group">
+          <label class="input-label" for="new-room-expire">Room Auto-Expiration</label>
+          <select id="new-room-expire" class="input-field">
+            <option value="1 hour">1 hour</option>
+            <option value="4 hours" selected>4 hours</option>
+            <option value="12 hours">12 hours</option>
+            <option value="24 hours">24 hours</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-create-room')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Room</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Join Room with PIN -->
+  <div class="modal-backdrop" id="modal-join-room">
+    <div class="modal-content" style="max-width: 420px; text-align: center;">
+      <button class="modal-close-btn" onclick="closeModal('modal-join-room')" aria-label="Close Modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="modal-header">
+        <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--accent-gradient-glow); color: var(--accent-primary); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h3 class="modal-title">Enter Room PIN</h3>
+        <span style="font-size: 0.825rem; color: var(--text-secondary);">Ask the room host for their 4-digit code (e.g. 8492, 3104)</span>
+      </div>
+
+      <div class="input-group" style="align-items: center;">
+        <input type="text" id="join-pin-input" class="input-field font-mono" maxlength="4" placeholder="••••" style="font-size: 1.75rem; text-align: center; letter-spacing: 0.5em; max-width: 200px; padding: 0.5rem 0.75rem;">
+      </div>
+
+      <div class="modal-actions" style="justify-content: center;">
+        <button class="btn btn-secondary" onclick="closeModal('modal-join-room')">Cancel</button>
+        <button class="btn btn-primary" id="btn-confirm-join-pin">Join Room</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Room QR Code -->
+  <div class="modal-backdrop" id="modal-room-qr">
+    <div class="modal-content" style="max-width: 440px; text-align: center;">
+      <button class="modal-close-btn" onclick="closeModal('modal-room-qr')" aria-label="Close Modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="modal-header">
+        <h3 class="modal-title" id="qr-modal-room-name">CS350 Final Project</h3>
+        <span id="qr-modal-pin" class="badge badge-primary" style="margin-top: 4px; font-size: 0.8rem;">PIN: 8492</span>
+      </div>
+
+      <!-- Canvas for QR Code Rendering -->
+      <div style="background: #ffffff; padding: 1.25rem; border-radius: var(--radius-lg); display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--shadow-md); margin-bottom: 1.25rem;">
+        <canvas id="qr-canvas-preview" width="260" height="260"></canvas>
+      </div>
+
+      <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+        Scan with your smartphone camera to connect instantly to this local room on Wi-Fi.
+      </p>
+
+      <div class="modal-actions" style="justify-content: center;">
+        <button class="btn btn-secondary" onclick="closeModal('modal-room-qr')">Done</button>
+        <button class="btn btn-primary" onclick="copyRoomShareLink()">Copy Join Link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/app.js"></script>
+  <script src="js/rooms.js"></script>
+</body>
+</html>
